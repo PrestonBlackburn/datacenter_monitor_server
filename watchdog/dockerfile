@@ -1,0 +1,43 @@
+# Stage 1: Build the C application
+FROM alpine:3.22 AS build
+
+# add deps
+RUN apk add --no-cache \
+        build-base \
+        pkgconf \
+        ca-certificates \
+        libpq-dev \
+        curl-dev \
+        curl-static \
+        openssl-dev \
+        openssl-libs-static \
+        zlib-static \
+        zstd-static \
+        brotli-static \
+        nghttp2-static \
+        libidn2-static \
+        libunistring-static \
+        libpsl-static \
+        cmake
+    
+RUN apk info -L libpq-dev | grep -q '\.a$' \
+    || (echo "libpq-dev has no static archive on this Alpine release" && exit 1)
+
+
+WORKDIR /src
+COPY CMakeLists.txt ./
+COPY src/watchdog.c ./src/
+
+RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build build && strip build/watchdog
+
+# Stage 2: Run the binary in a minimal image
+FROM alpine:3.22
+RUN apk add --no-cache libpq libcurl ca-certificates
+COPY --from=build /src/build/watchdog /watchdog
+USER nobody
+ENTRYPOINT ["/watchdog"]
+
+# run locally:
+# docker build --no-cache -t sensor-db-watchdog .
+# docker run --name sensor-db-watchdog --rm --init --add-host=host.docker.internal:host-gateway --env-file ${PWD}/.env sensor-db-watchdog --once

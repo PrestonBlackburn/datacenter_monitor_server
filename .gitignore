@@ -10,3 +10,6 @@ local_llm/**
 **/local_volume/**
 **/seed_data/**
 *.gz
+CMakeFiles/**
+**/build/**
+CMakeCache.txt
